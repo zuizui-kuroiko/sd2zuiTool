@@ -1,0 +1,7 @@
+/sd2zuiTool
+/sd2zuiTool.exe
+*.test
+*.test.exe
+
+# リプレイにはプレイヤー名などが含まれる
+*.[rR][pP][lL]3

@@ -1,0 +1,53 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+jobs:
+  release:
+    if: github.event.created
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      CGO_ENABLED: '0'
+      GOARCH: amd64
+      WINDOWS_ZIP: sd2zuiTool-${{ github.ref_name }}-windows-amd64.zip
+      LINUX_TAR: sd2zuiTool-${{ github.ref_name }}-linux-amd64.tar.gz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Test
+        run: |
+          umask 022
+          go test ./...
+
+      - name: Build and package Windows and Linux binaries
+        run: |
+          umask 022
+          GOOS=windows go build -trimpath -buildvcs=false -o sd2zuiTool.exe .
+          GOOS=linux go build -trimpath -buildvcs=false -o sd2zuiTool .
+          mkdir dist
+          zip -q "dist/$WINDOWS_ZIP" sd2zuiTool.exe README.md LICENSE
+          tar -czf "dist/$LINUX_TAR" sd2zuiTool README.md LICENSE
+          cd dist
+          sha256sum "$WINDOWS_ZIP" "$LINUX_TAR" > SHA256SUMS
+
+      - name: Publish GitHub Release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          umask 022
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            --title "sd2zuiTool $GITHUB_REF_NAME" \
+            "$WINDOWS_ZIP" "$LINUX_TAR" SHA256SUMS
